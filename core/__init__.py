@@ -1,8 +1,10 @@
 """Cosmix Core — decoupled media inspection, downloading, and FFmpeg engine."""
 
 from .ffmpeg_ops import (
+    compress_video,
     ensure_universal_mp4,
     health_check,
+    merge_media_clips,
     probe_media,
     video_to_gif,
 )
@@ -10,6 +12,7 @@ from .media import (
     MAX_FILESIZE_MB,
     MAX_GIF_DURATION_SEC,
     MAX_UNTRIMMED_DURATION_SEC,
+    clear_inspect_cache,
     download_subtitles,
     download_thumbnail,
     download_video,
@@ -29,6 +32,7 @@ from .models import (
     QualityOption,
 )
 from .url_tools import (
+    clean_media_title,
     format_timestamp,
     parse_timestamp,
     parse_url,
@@ -50,16 +54,20 @@ __all__ = [
     "ParsedUrl",
     "QualityOption",
     # URL & time utilities
+    "clean_media_title",
     "format_timestamp",
     "parse_timestamp",
     "parse_url",
     "sanitize_filename",
     # FFmpeg & health utilities
+    "compress_video",
     "ensure_universal_mp4",
     "health_check",
+    "merge_media_clips",
     "probe_media",
     "video_to_gif",
     # Media operations
+    "clear_inspect_cache",
     "download_subtitles",
     "download_thumbnail",
     "download_video",

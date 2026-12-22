@@ -106,6 +106,7 @@ class MediaInfo:
     subtitles: list[str] = field(default_factory=list)
     auto_subtitles: list[str] = field(default_factory=list)
     estimated_audio_size_mb: Optional[float] = None
+    is_gif: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

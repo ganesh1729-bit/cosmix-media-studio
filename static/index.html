@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cosmix — Universal Media Studio</title>
+  <meta name="description" content="Self-hosted media downloader, clip trimmer, multi-clip merger, audio extractor, GIF maker, frame grabber, and subtitle tool.">
+  <link rel="icon" type="image/png" href="/assets/fevicon.png">
+  <link rel="apple-touch-icon" href="/assets/fevicon.png">
+  <meta name="theme-color" content="#07080d">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Persistent Topbar -->
+    <header class="topbar">
+      <a class="brand" href="/" id="brand-reset" aria-label="Cosmix Home">
+        <span class="brand-logo-wrap">
+          <img src="/assets/logo.png" alt="Cosmix" class="brand-logo">
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="health-pill" id="health-pill" title="Checking engine status...">
+          <span class="health-dot" id="health-dot"></span>
+          <span id="health-text">Ready</span>
+        </div>
+        <button type="button" class="icon-btn share-trigger" id="share-btn" aria-label="Share Cosmix" title="Share Cosmix">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/>
+            <circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+        </button>
+        <div class="theme-switch" id="theme-switch" role="group" aria-label="Color theme">
+          <button type="button" class="theme-opt" data-theme-choice="system" title="Match system theme" aria-label="System theme">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-choice="light" title="Light theme" aria-label="Light theme">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW 1: Clean Landing / Smart Paste Screen -->
+    <main class="view-landing" id="landing-view">
+      <section class="hero">
+        <div class="hero-emblem-wrap">
+          <img src="/assets/fevicon.png" alt="" class="hero-emblem" aria-hidden="true">
+        </div>
+        <p class="eyebrow">Universal Media Studio</p>
+        <h1>Download, trim &amp; merge<br class="desktop-br"> from any public link.</h1>
+        <p class="subtitle">Universal MP4s, multi-clip merging, cover-tagged audio, Discord-ready GIFs, crisp PNG frames, and clean subtitles.</p>
+      </section>
+
+      <section class="card paste-card" aria-label="Media link input">
+        <form id="inspect-form" class="paste-form" autocomplete="off">
+          <div class="input-wrap">
+            <input
+              type="text"
+              id="url-input"
+              class="url-input"
+              placeholder="Paste any video, audio, or GIF link..."
+              aria-label="Media URL"
+              spellcheck="false"
+              enterkeyhint="go"
+            >
+            <button type="button" class="clear-x hidden" id="clear-input-btn" aria-label="Clear link" title="Clear">&times;</button>
+            <button type="button" class="ghost-btn paste-btn" id="paste-btn" title="Paste from clipboard">
+              Paste
+            </button>
+          </div>
+          <button type="submit" class="primary-btn inspect-btn" id="inspect-btn">
+            <span class="btn-label">Download</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <div class="parse-status-row">
+          <div class="badge-group" id="parse-badges"></div>
+          <p class="inline-error hidden" id="parse-error" role="alert"></p>
+        </div>
+      </section>
+
+      <section class="supported-strip" aria-label="Supported platforms">
+        <span class="supported-label">Works with</span>
+        <div class="supported-icons" id="supported-icons"></div>
+      </section>
+
+      <!-- Scrollable Visual Feature Showcase (every feature shown openly with mini UI previews) -->
+      <section class="showcase" id="showcase" aria-label="Cosmix features and how to use them">
+        <div class="showcase-intro">
+          <p class="eyebrow">How It Works</p>
+          <h2 class="showcase-heading">Every tool you need, one clean workspace.</h2>
+          <p class="showcase-sub">Scroll down to see what Cosmix does — or jump straight to a tool.</p>
+          <nav class="showcase-jump" aria-label="Jump to feature">
+            <a href="#feat-download" class="jump-pill">Download</a>
+            <a href="#feat-trim" class="jump-pill">Trim &amp; Merge</a>
+            <a href="#feat-compress" class="jump-pill">Compress</a>
+            <a href="#feat-gif" class="jump-pill">GIF Maker</a>
+            <a href="#feat-audio" class="jump-pill">Audio &amp; Frame</a>
+            <a href="#feat-subs" class="jump-pill">Subtitles</a>
+          </nav>
+        </div>
+
+        <!-- 1. Universal Download -->
+        <article class="feature-row reveal" id="feat-download">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">01 · DOWNLOAD</span>
+            <h3>Paste any link. Get clean HD media in seconds.</h3>
+            <p>Supports YouTube, Instagram, X, TikTok, Reddit, Snapchat, Vimeo, Twitch, SoundCloud, and <strong>1,750+</strong> other websites — even direct video files.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>Copy &amp; paste a public link into the bar above (it auto-clears your old link).</div></li>
+              <li><span>2</span><div>Choose resolution up to 4K with estimated file size and H.264 indicator.</div></li>
+              <li><span>3</span><div>Keep <strong>Phone / WhatsApp MP4</strong> on for universal playback anywhere.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-bar">
+              <span class="mock-url mono">youtube.com/watch?v=…</span>
+              <span class="mock-btn">Download</span>
+            </div>
+            <div class="mock-badges">
+              <span class="mock-pill accent">YouTube · Video</span>
+              <span class="mock-pill">1080p · ~42 MB · H.264</span>
+              <span class="mock-pill green">Universal MP4</span>
+            </div>
+            <div class="mock-thumb-row">
+              <div class="mock-thumb">
+                <svg class="mock-play-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                  <circle cx="12" cy="12" r="11" fill="rgba(8,12,22,0.52)"/>
+                  <polygon points="10,8 17,12 10,16" fill="#fff"/>
+                </svg>
+                <span class="mock-thumb-chip">Save HD Thumbnail</span>
+              </div>
+              <div class="mock-lines">
+                <div class="mock-title-text">4K Sample Video · 03:42</div>
+                <div class="mock-sub-text">H.264 · AAC · Faststart MP4</div>
+                <div class="mock-progress"><div style="width: 78%"></div></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 2. Multi-Clip Trim & Merge -->
+        <article class="feature-row reverse reveal" id="feat-trim">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">02 · TRIM &amp; MERGE</span>
+            <h3>Cut multiple moments, reorder them, and merge into one video.</h3>
+            <p>Use the interactive dual-thumb slider or open the optional <strong>YouTube preview player</strong> to pause on the exact frame and mark Start &amp; End.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>Toggle <strong>Trim clip range</strong>, slide Start &amp; End, then hit <strong>+ Add clip to queue</strong>.</div></li>
+              <li><span>2</span><div>Add as many parts as you like — even overlapping or repeated clips load in parallel.</div></li>
+              <li><span>3</span><div>Drag cards (or use <strong>← / →</strong>) to reorder, preview inline, and click <strong>Merge selected</strong>.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-slider-box">
+              <div class="mock-slider-head mono"><span>00:08 → 00:24</span><span class="mock-pill accent">16s selected</span></div>
+              <div class="mock-track">
+                <div class="mock-fill" style="left: 18%; width: 42%;">
+                  <i class="mock-thumb-dot left"></i>
+                  <i class="mock-thumb-dot right"></i>
+                </div>
+              </div>
+            </div>
+            <div class="mock-clips-grid">
+              <div class="mock-clip selected"><b>#1</b><span class="mono">00:08→00:24</span><em>Ready</em></div>
+              <div class="mock-clip selected"><b>#2</b><span class="mono">00:18→00:32</span><em>Ready</em></div>
+              <div class="mock-clip selected"><b>#3</b><span class="mono">01:05→01:12</span><em>Ready</em></div>
+            </div>
+            <div class="mock-merge-row">
+              <span class="mock-hint">Drag cards to reorder</span>
+              <span class="mock-btn green">Merge all (3)</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. GPU-Fast Video Compression -->
+        <article class="feature-row reveal" id="feat-compress">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">03 · COMPRESS</span>
+            <h3>Shrink huge videos for Discord, WhatsApp, or Email in seconds.</h3>
+            <p>Cosmix automatically uses your <strong>hardware GPU encoder</strong> (NVIDIA NVENC / AMD AMF / Intel QSV) so a 1-minute 1080p clip finishes in seconds instead of stalling on CPU.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>Enable <strong>Compress Video</strong> in the Video tab — or press <strong>Compress</strong> on any finished video.</div></li>
+              <li><span>2</span><div>Choose a preset: <strong>Discord (≤ 10 MB)</strong>, <strong>WhatsApp (≤ 16 MB)</strong>, <strong>Email (≤ 25 MB)</strong>, or custom MB.</div></li>
+              <li><span>3</span><div>Already smaller than your target? Cosmix skips re-encoding instantly.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-comp-row">
+              <div class="mock-comp-head mono"><span>Original 1080p MP4</span><span>68.4 MB</span></div>
+              <div class="mock-meter"><div class="mock-meter-bar old" style="width: 100%"></div></div>
+            </div>
+            <div class="mock-arrow mono">↓ GPU NVENC · ~4s</div>
+            <div class="mock-comp-row">
+              <div class="mock-comp-head mono"><span>Compressed MP4</span><strong class="txt-green">9.4 MB (-86%)</strong></div>
+              <div class="mock-meter"><div class="mock-meter-bar new" style="width: 16%"></div></div>
+            </div>
+            <div class="mock-badges">
+              <span class="mock-pill">Discord ≤ 10 MB</span>
+              <span class="mock-pill">WhatsApp ≤ 16 MB</span>
+              <span class="mock-pill">Email ≤ 25 MB</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. Direct GIF Maker -->
+        <article class="feature-row reverse reveal" id="feat-gif">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">04 · GIF MAKER</span>
+            <h3>Download GIF links directly — or turn any clip into a crisp GIF.</h3>
+            <p>Paste a Twitter/X GIF, Giphy, Tenor, or direct <code>.gif</code> link and Cosmix switches straight to the <strong>GIF tab</strong> with Full GIF mode enabled.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>For GIF links: just click <strong>Download GIF</strong> — direct <code>.gif</code> files save losslessly.</div></li>
+              <li><span>2</span><div>For video clips: uncheck Full GIF and use <strong>+5s</strong>, <strong>+10s</strong>, or <strong>+15s</strong> presets (up to 20s).</div></li>
+              <li><span>3</span><div>Keep the <strong>≤ 10 MB cap</strong> on for instant uploads to Discord and WhatsApp.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-badges">
+              <span class="mock-pill accent">X (Twitter) · GIF</span>
+              <span class="mock-pill green">Full GIF · No Trim</span>
+              <span class="mock-pill">≤ 10 MB</span>
+            </div>
+            <div class="mock-gif-card">
+              <div class="mock-gif-badge mono">GIF · LOOP</div>
+              <div class="mock-gif-center">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="17 1 21 5 17 9"/>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                  <polyline points="7 23 3 19 7 15"/>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                </svg>
+                <span class="mono">00:00 → 00:06 · Animated GIF</span>
+              </div>
+              <div class="mock-gif-wave"></div>
+            </div>
+            <div class="mock-preset-chips mono">
+              <span>+5s</span><span>+10s</span><span>+15s</span><span class="active">480px · 12 FPS</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5. Audio Extractor & PNG Frame Grabber -->
+        <article class="feature-row reveal" id="feat-audio">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">05 · AUDIO &amp; FRAME</span>
+            <h3>Pull cover-tagged MP3s or capture sharp PNG screenshots.</h3>
+            <p>Grab clean studio audio in <strong>MP3</strong>, <strong>M4A</strong>, or lossless <strong>WAV</strong> with embedded artwork — or freeze any exact frame as a full-res PNG.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>In <strong>Audio</strong>: pick format &amp; bitrate (128–320 kbps), keep <strong>Embed Cover Art</strong> on.</div></li>
+              <li><span>2</span><div>In <strong>Frame</strong>: scrub the timeline slider (or mark from YouTube preview) to save a PNG.</div></li>
+              <li><span>3</span><div>Trim &amp; merge multiple audio clips just like video clips.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-dual">
+              <div class="mock-mini-card">
+                <div class="mock-mini-title">AUDIO · MP3 320k</div>
+                <div class="mock-eq">
+                  <i style="height:40%"></i><i style="height:82%"></i><i style="height:60%"></i><i style="height:95%"></i><i style="height:55%"></i><i style="height:75%"></i><i style="height:48%"></i>
+                </div>
+                <span class="mock-pill green">Cover Art Embedded</span>
+              </div>
+              <div class="mock-mini-card">
+                <div class="mock-mini-title">FRAME · PNG</div>
+                <div class="mock-frame-box"><span class="mono">01:14</span></div>
+                <span class="mock-pill accent">1080p Screenshot</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 6. Subtitles & Transcripts -->
+        <article class="feature-row reverse reveal" id="feat-subs">
+          <div class="feature-copy">
+            <span class="feature-kicker mono">06 · SUBTITLES</span>
+            <h3>Export timed .srt captions or clean plain-text transcripts.</h3>
+            <p>Whenever a video includes captions, Cosmix auto-unlocks the <strong>Subtitles</strong> tab grouped into <strong>Manual</strong> and <strong>Auto-generated</strong> languages.</p>
+            <ul class="feature-steps">
+              <li><span>1</span><div>Open the <strong>Subtitles</strong> tab and pick your language.</div></li>
+              <li><span>2</span><div>Choose <strong>.srt</strong> for video editors or <strong>.txt</strong> for clean deduplicated notes.</div></li>
+              <li><span>3</span><div>Downloads in ~1 second — no video file fetched.</div></li>
+            </ul>
+          </div>
+          <div class="feature-visual card" aria-hidden="true">
+            <div class="mock-badges">
+              <span class="mock-pill accent">Manual · en</span>
+              <span class="mock-pill">Auto · es, hi, ja</span>
+            </div>
+            <div class="mock-sub-preview mono">
+              <div><span class="sub-t">00:00:01,000 → 00:00:03,200</span>Welcome to Cosmix.</div>
+              <div><span class="sub-t">00:00:03,200 → 00:00:05,800</span>Trim, merge &amp; compress cleanly.</div>
+            </div>
+            <div class="mock-badges">
+              <span class="mock-pill green">.SRT Captions</span>
+              <span class="mock-pill">.TXT Transcript</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- VIEW 2: Focused Media Workspace (auto-switches on inspect) -->
+    <main class="view-workspace hidden" id="workspace-view">
+      <div class="workspace-bar card">
+        <button type="button" class="ghost-btn back-btn" id="new-link-btn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          <span>New link</span>
+        </button>
+
+        <form id="ws-inspect-form" class="ws-form" autocomplete="off">
+          <input
+            type="text"
+            id="ws-url-input"
+            class="ws-url-input"
+            placeholder="Paste another link to switch immediately..."
+            aria-label="Paste new media URL"
+            spellcheck="false"
+            enterkeyhint="go"
+          >
+          <button type="button" class="ghost-btn ws-paste-btn" id="ws-paste-btn" title="Paste new link">Paste</button>
+          <button type="submit" class="primary-btn ws-go-btn" id="ws-go-btn">
+            <span class="btn-label">Load</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
+
+      <div class="ws-parse-row">
+        <div class="badge-group" id="ws-parse-badges"></div>
+        <p class="inline-error hidden" id="ws-parse-error" role="alert"></p>
+      </div>
+
+      <!-- Loading Skeleton -->
+      <section class="card skeleton-card hidden" id="ws-loading" aria-busy="true">
+        <div class="skeleton-grid">
+          <div class="skel skel-thumb"></div>
+          <div class="skel-lines">
+            <div class="skel skel-pill"></div>
+            <div class="skel skel-title"></div>
+            <div class="skel skel-sub"></div>
+            <div class="skel skel-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Responsive 2-Column Desktop / Stacked Mobile Workspace -->
+      <div class="workspace-grid hidden" id="workspace-grid">
+        <aside class="ws-sidebar">
+          <section class="card preview-card" aria-label="Media preview">
+            <div class="thumb-wrap">
+              <img id="preview-thumb" alt="Media thumbnail" loading="lazy">
+              <button type="button" class="thumb-save-btn" id="save-thumb-btn" title="Save full-resolution thumbnail">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Save HD Thumbnail</span>
+              </button>
+            </div>
+
+            <div class="preview-meta">
+              <div class="meta-pills" id="meta-pills"></div>
+              <h2 id="preview-title" class="media-title"></h2>
+              <p class="media-sub">
+                <span id="preview-uploader"></span>
+                <span class="sep">·</span>
+                <span id="preview-duration" class="mono"></span>
+              </p>
+
+              <div class="notice notice-danger hidden" id="live-banner" role="alert">
+                Active live streams cannot be downloaded while broadcasting. Wait until it ends and retry.
+              </div>
+              <div class="notice notice-info hidden" id="playlist-banner">
+                Playlist detected — processing this single video only.
+              </div>
+            </div>
+
+            <div class="chapters-box hidden" id="chapters-box">
+              <div class="chapters-label">Chapters — tap to fill range</div>
+              <div class="chapters-list" id="chapters-list"></div>
+            </div>
+          </section>
+        </aside>
+
+        <div class="ws-main">
+          <section class="card controls-card" id="controls-card" aria-label="Conversion options">
+            <div class="tab-bar" role="tablist" aria-label="Output mode">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-mode="video">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="15" height="14" rx="2"/>
+                  <polygon points="17 9 22 6 22 18 17 15 17 9"/>
+                </svg>
+                <span>Video</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-mode="audio">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <circle cx="18" cy="16" r="3"/>
+                </svg>
+                <span>Audio</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-mode="gif">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="2"/>
+                  <path d="M7 10v4h3v-2H8.5M12.5 10v4M15.5 14v-4h3M15.5 12h2"/>
+                </svg>
+                <span>GIF</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-mode="frame">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span>Frame</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-mode="subtitles" id="tab-subtitles">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2"/>
+                  <path d="M6 12h4M12 12h6M6 15.5h8M16 15.5h2"/>
+                </svg>
+                <span>Subtitles</span>
+              </button>
+            </div>
+
+            <!-- VIDEO PANEL -->
+            <div class="tab-panel" id="panel-video" data-panel="video">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="video-quality">Resolution</label>
+                  <select id="video-quality" class="select-input"></select>
+                </div>
+                <div class="field toggle-field">
+                  <label class="switch-row">
+                    <input type="checkbox" id="video-universal" checked>
+                    <span class="switch-track"></span>
+                    <span class="switch-copy">
+                      <strong>Phone / WhatsApp MP4</strong>
+                      <small>Prefer H.264 + AAC for universal playback</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="compress-box mt-sm">
+                <label class="switch-row">
+                  <input type="checkbox" id="video-compress">
+                  <span class="switch-track"></span>
+                  <span class="switch-copy">
+                    <strong>Compress Video</strong>
+                    <small>Fast GPU-accelerated compression for Discord, WhatsApp, or Email (H.264 MP4)</small>
+                  </span>
+                </label>
+
+                <div class="field-grid mt-sm hidden" id="video-compress-options">
+                  <div class="field">
+                    <label for="video-compress-preset">Compression preset</label>
+                    <select id="video-compress-preset" class="select-input">
+                      <option value="balanced" selected>Balanced (CRF 28)</option>
+                      <option value="light">Light (CRF 25 · Best quality)</option>
+                      <option value="small">Small (CRF 32 · 720p max)</option>
+                      <option value="target:10">Discord (&le; 10 MB)</option>
+                      <option value="target:16">WhatsApp (&le; 16 MB)</option>
+                      <option value="target:25">Email (&le; 25 MB)</option>
+                      <option value="custom">Custom target size (MB)</option>
+                    </select>
+                  </div>
+                  <div class="field hidden" id="video-compress-custom-wrap">
+                    <label for="video-compress-mb">Target size (MB)</label>
+                    <input type="number" id="video-compress-mb" class="text-input mono" min="1" max="500" step="0.5" value="15">
+                  </div>
+                </div>
+              </div>
+
+              <details class="advanced-details">
+                <summary>Advanced encoding options</summary>
+                <div class="advanced-body">
+                  <label class="switch-row">
+                    <input type="checkbox" id="video-force-transcode">
+                    <span class="switch-track"></span>
+                    <span class="switch-copy">
+                      <strong>Force Re-encode if Needed</strong>
+                      <small>CPU-intensive fallback: transcodes VP9/AV1 sources to H.264 via FFmpeg.</small>
+                    </span>
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            <!-- AUDIO PANEL -->
+            <div class="tab-panel hidden" id="panel-audio" data-panel="audio">
+              <div class="field-grid cols-3">
+                <div class="field">
+                  <label for="audio-format">Format</label>
+                  <select id="audio-format" class="select-input">
+                    <option value="mp3" selected>MP3 (Universal)</option>
+                    <option value="m4a">M4A (AAC)</option>
+                    <option value="wav">WAV (Lossless)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="audio-bitrate">Bitrate</label>
+                  <select id="audio-bitrate" class="select-input">
+                    <option value="320">320 kbps</option>
+                    <option value="192" selected>192 kbps</option>
+                    <option value="128">128 kbps</option>
+                  </select>
+                </div>
+                <div class="field est-field">
+                  <label>Estimated size</label>
+                  <div class="est-pill mono" id="audio-estimate">—</div>
+                </div>
+              </div>
+
+              <label class="switch-row mt-sm">
+                <input type="checkbox" id="audio-cover" checked>
+                <span class="switch-track"></span>
+                <span class="switch-copy">
+                  <strong>Embed Cover Art</strong>
+                  <small>Saves thumbnail &amp; metadata inside MP3 / M4A files</small>
+                </span>
+              </label>
+            </div>
+
+            <!-- GIF PANEL -->
+            <div class="tab-panel hidden" id="panel-gif" data-panel="gif">
+              <div class="gif-direct-row mb-sm">
+                <label class="switch-row">
+                  <input type="checkbox" id="gif-full-mode">
+                  <span class="switch-track"></span>
+                  <span class="switch-copy">
+                    <strong>Download Full GIF (no trimming)</strong>
+                    <small>Best for Twitter/X GIFs, Giphy, Tenor, and direct .gif links</small>
+                  </span>
+                </label>
+              </div>
+
+              <div class="preset-row" id="gif-preset-row">
+                <span class="preset-label">Quick length</span>
+                <button type="button" class="chip-btn" data-gif-dur="5">+5s</button>
+                <button type="button" class="chip-btn" data-gif-dur="10">+10s</button>
+                <button type="button" class="chip-btn" data-gif-dur="15">+15s</button>
+                <span class="badge badge-neutral mono" id="gif-dur-badge">8s / 20s max</span>
+              </div>
+
+              <div class="field-grid cols-3 mt-sm">
+                <div class="field">
+                  <label for="gif-fps">Frame rate</label>
+                  <select id="gif-fps" class="select-input">
+                    <option value="10">10 FPS</option>
+                    <option value="12" selected>12 FPS</option>
+                    <option value="15">15 FPS</option>
+                    <option value="20">20 FPS</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="gif-width">Width</label>
+                  <select id="gif-width" class="select-input">
+                    <option value="360">360 px</option>
+                    <option value="480" selected>480 px</option>
+                    <option value="640">640 px</option>
+                  </select>
+                </div>
+                <div class="field toggle-field">
+                  <label class="switch-row">
+                    <input type="checkbox" id="gif-cap" checked>
+                    <span class="switch-track"></span>
+                    <span class="switch-copy">
+                      <strong>&le; 10 MB cap</strong>
+                      <small>Discord / WhatsApp</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- FRAME PANEL -->
+            <div class="tab-panel hidden" id="panel-frame" data-panel="frame">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="frame-timestamp">Timestamp (SS, MM:SS, or HH:MM:SS)</label>
+                  <input type="text" id="frame-timestamp" class="text-input mono" value="00:00" placeholder="00:15">
+                </div>
+                <div class="field">
+                  <label for="frame-quality">Source quality</label>
+                  <select id="frame-quality" class="select-input"></select>
+                </div>
+              </div>
+              <div class="single-slider-wrap mt-sm" id="frame-slider-wrap">
+                <div class="slider-meta mono">
+                  <span>Scrub timeline</span>
+                  <span id="frame-slider-readout">00:00</span>
+                </div>
+                <input type="range" id="frame-slider" class="single-range" min="0" max="60" step="0.5" value="0" aria-label="Frame timestamp slider">
+              </div>
+            </div>
+
+            <!-- SUBTITLES PANEL -->
+            <div class="tab-panel hidden" id="panel-subtitles" data-panel="subtitles">
+              <div class="field-grid" id="subtitles-fields">
+                <div class="field">
+                  <label for="sub-lang">Language</label>
+                  <select id="sub-lang" class="select-input"></select>
+                </div>
+                <div class="field">
+                  <label for="sub-format">Output format</label>
+                  <select id="sub-format" class="select-input">
+                    <option value="srt" selected>.srt — Timed subtitles</option>
+                    <option value="txt">.txt — Clean plain transcript</option>
+                  </select>
+                </div>
+              </div>
+              <p class="empty-hint hidden" id="subtitles-empty">No manual or auto-generated subtitles were found for this media.</p>
+            </div>
+
+            <!-- Optional Zero-Bandwidth Video Preview Player (YouTube IFrame API) -->
+            <div class="yt-preview-box hidden" id="yt-preview-box">
+              <div class="yt-preview-bar">
+                <button type="button" class="ghost-btn compact-btn yt-toggle-btn" id="yt-preview-toggle">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                    <polygon points="7,5 19,12 7,19"/>
+                  </svg>
+                  <span id="yt-preview-toggle-label">Preview video to pick timestamps</span>
+                </button>
+                <span class="yt-preview-hint">Optional · uses YouTube player (no server load)</span>
+              </div>
+
+              <div class="yt-player-panel hidden" id="yt-player-panel">
+                <div class="yt-iframe-shell">
+                  <div id="yt-player-mount"></div>
+                </div>
+                <div class="yt-picker-actions">
+                  <button type="button" class="ghost-btn compact-btn yt-mark-btn" id="yt-set-start">
+                    Set Start <span class="mono" id="yt-now-start"></span>
+                  </button>
+                  <button type="button" class="ghost-btn compact-btn yt-mark-btn" id="yt-set-end">
+                    Set End <span class="mono" id="yt-now-end"></span>
+                  </button>
+                  <button type="button" class="ghost-btn compact-btn hidden" id="yt-set-frame">
+                    Use current time for Frame
+                  </button>
+                  <button type="button" class="ghost-btn compact-btn" id="yt-jump-start">
+                    Jump to Start
+                  </button>
+                  <span class="yt-current mono" id="yt-current-time">00:00</span>
+                </div>
+                <p class="yt-embed-note hidden" id="yt-embed-note">
+                  Embedded preview is restricted for this video. Use the slider or timestamps below instead.
+                </p>
+              </div>
+            </div>
+
+            <!-- SHARED INTERACTIVE CLIP TRIMMER (Video / Audio / GIF) -->
+            <div class="trimmer-box" id="trimmer-box">
+              <div class="trimmer-head">
+                <label class="switch-row compact" id="trim-toggle-wrap">
+                  <input type="checkbox" id="trim-enabled">
+                  <span class="switch-track"></span>
+                  <span class="switch-copy">
+                    <strong>Trim clip range</strong>
+                  </span>
+                </label>
+                <span class="trim-hint mono" id="trim-required-hint" hidden>Required for GIF (max 20s)</span>
+                <span class="trim-error hidden" id="trim-error"></span>
+              </div>
+
+              <div class="trim-controls hidden" id="trim-inputs">
+                <!-- Interactive Dual-Thumb Range Slider -->
+                <div class="dual-slider-wrap" id="dual-slider-wrap">
+                  <div class="slider-meta mono">
+                    <span id="slider-range-label">00:00 → 00:08</span>
+                    <span id="slider-dur-pill" class="badge badge-accent mono">8s selected</span>
+                  </div>
+                  <div class="dual-range">
+                    <div class="range-track"></div>
+                    <div class="range-fill" id="range-fill"></div>
+                    <input type="range" id="trim-slider-start" min="0" max="60" step="0.5" value="0" aria-label="Trim start time">
+                    <input type="range" id="trim-slider-end" min="0" max="60" step="0.5" value="8" aria-label="Trim end time">
+                  </div>
+                  <div class="slider-bounds mono">
+                    <span>00:00</span>
+                    <span id="slider-max-label">01:00</span>
+                  </div>
+                </div>
+
+                <div class="trim-inputs">
+                  <div class="field">
+                    <label for="trim-start">Start</label>
+                    <input type="text" id="trim-start" class="text-input mono" placeholder="00:00">
+                  </div>
+                  <div class="field">
+                    <label for="trim-end">End</label>
+                    <input type="text" id="trim-end" class="text-input mono" placeholder="00:15">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-footer">
+              <button type="button" class="ghost-btn add-clip-btn hidden" id="add-clip-btn" title="Trim this part and add to your multi-clip queue">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add clip to queue</span>
+              </button>
+              <button type="button" class="primary-btn run-btn" id="run-btn">
+                <span id="run-btn-label">Download Video</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Multi-Clip Trim Queue & Selective Merge Card -->
+          <section class="card clips-card hidden" id="clips-card" aria-label="Trimmed clips queue">
+            <div class="clips-header">
+              <div>
+                <p class="job-eyebrow">MULTI-CLIP QUEUE</p>
+                <h3 class="clips-title">Trimmed Parts <span class="mono" id="clips-count">(0)</span></h3>
+              </div>
+              <div class="clips-head-actions">
+                <button type="button" class="ghost-btn compact-btn" id="clips-select-all">Select all</button>
+                <button type="button" class="primary-btn merge-btn" id="merge-btn" disabled>
+                  Merge selected
+                </button>
+              </div>
+            </div>
+            <p class="clips-hint">Drag cards (or use move arrows) to set merge order. Select any 2+ ready clips — overlapping ranges are fully supported.</p>
+
+            <!-- Dedicated Non-Destructive Player (never flickers during background polling) -->
+            <div class="clip-stage hidden" id="clip-stage">
+              <div class="clip-stage-head">
+                <span class="mono" id="clip-stage-title">Now playing</span>
+                <div class="clip-stage-controls">
+                  <button type="button" class="ghost-btn compact-btn" id="clip-stage-prev" title="Previous ready clip">Prev</button>
+                  <button type="button" class="ghost-btn compact-btn" id="clip-stage-next" title="Next ready clip">Next</button>
+                  <button type="button" class="ghost-btn compact-btn" id="clip-stage-close" title="Close player">Close</button>
+                </div>
+              </div>
+              <div class="clip-stage-media" id="clip-stage-media"></div>
+            </div>
+
+            <div class="clips-list" id="clips-list"></div>
+          </section>
+
+          <!-- Live Progress & Result Card (Single & Merged Jobs) -->
+          <section class="card job-card hidden" id="job-card" aria-live="polite">
+            <div class="job-header">
+              <div>
+                <p class="job-eyebrow" id="job-mode-label">VIDEO</p>
+                <h3 class="job-stage" id="job-stage">Queued</h3>
+              </div>
+              <span class="mono job-percent" id="job-percent">0%</span>
+            </div>
+
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progress-track">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+
+            <div class="job-stats mono" id="job-stats">
+              <span id="job-speed">Waiting for worker…</span>
+              <span id="job-eta"></span>
+            </div>
+
+            <!-- Ready Output -->
+            <div class="result-area hidden" id="result-area">
+              <div class="inline-preview hidden" id="inline-preview"></div>
+              <div class="result-meta">
+                <div class="result-file">
+                  <strong id="result-filename"></strong>
+                  <div class="badge-group mt-xs" id="result-badges"></div>
+                </div>
+                <div class="result-actions">
+                  <a class="primary-btn" id="download-link" href="#" download>
+                    Download File
+                  </a>
+                  <button type="button" class="ghost-btn hidden" id="compress-result-btn" title="Compress this video without re-downloading">
+                    Compress
+                  </button>
+                  <button type="button" class="ghost-btn" id="another-link-btn">Another link</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Error Output -->
+            <div class="error-area hidden" id="error-area" role="alert">
+              <p id="job-error-msg" class="job-error-msg"></p>
+              <div class="error-actions">
+                <button type="button" class="primary-btn hidden" id="retry-btn">Retry</button>
+                <button type="button" class="ghost-btn" id="dismiss-error-btn">Dismiss</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Cosmix · Local-first media studio · Auto-cleans temp files after 30 min</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a class="creator-link" href="https://x.com/GaneshKagarwal" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+            <path d="M18.2 3h3l-6.6 7.5L22.3 21h-6l-4.7-6.2L6.2 21h-3l7-8L2.7 3h6.2l4.2 5.6L18.2 3Zm-1 16.2h1.7L7.9 4.7H6.1l11.1 14.5Z"/>
+          </svg>
+          <span>Built by @GaneshKagarwal</span>
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Share Cosmix Modal -->
+  <div class="modal-backdrop hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card card">
+      <div class="modal-head">
+        <h3 id="share-modal-title">Share Cosmix</h3>
+        <button type="button" class="icon-btn" id="share-close-btn" aria-label="Close share dialog">&times;</button>
+      </div>
+      <p class="modal-sub">Share this media toolkit with friends so they can download, trim, and merge links effortlessly.</p>
+
+      <div class="share-copy-row">
+        <input type="text" id="share-url-input" class="text-input mono" readonly aria-label="Website URL">
+        <button type="button" class="primary-btn share-copy-btn" id="share-copy-btn">Copy link</button>
+      </div>
+
+      <button type="button" class="ghost-btn native-share-btn hidden" id="native-share-btn">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+          <polyline points="16 6 12 2 8 6"/>
+          <line x1="12" y1="2" x2="12" y2="15"/>
+        </svg>
+        <span>Share using device apps…</span>
+      </button>
+
+      <div class="share-grid" id="share-grid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/bg3d.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

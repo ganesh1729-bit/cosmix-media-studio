@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import math
 import re
 import urllib.parse
 from typing import Optional
@@ -9,13 +10,27 @@ from .models import CosmixError, ErrorCode, ParsedUrl
 
 _URL_REGEX = re.compile(r"https?://[^\s<>\"'()\[\]{}]+", re.IGNORECASE)
 _BARE_DOMAIN_REGEX = re.compile(
-    r"(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|x\.com|twitter\.com|"
-    r"tiktok\.com|vm\.tiktok\.com|reddit\.com|redd\.it|v\.redd\.it|"
-    r"facebook\.com|fb\.watch|vimeo\.com|twitch\.tv|clips\.twitch\.tv|"
-    r"soundcloud\.com|pinterest\.com|pin\.it|dailymotion\.com|bilibili\.com)"
+    r"(?:^|(?<=[\s(\[<\"']))"
+    r"(?:(?:www|m|music|old|web|vm|v|clips|player|on|i|media)\.)?"
+    r"(?:youtube\.com|youtu\.be|instagram\.com|instagr\.am|"
+    r"x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|"
+    r"tiktok\.com|reddit\.com|redd\.it|"
+    r"facebook\.com|fb\.watch|vimeo\.com|twitch\.tv|"
+    r"soundcloud\.com|pinterest\.com|pin\.it|"
+    r"dailymotion\.com|dai\.ly|bilibili\.com|b23\.tv|"
+    r"giphy\.com|tenor\.com|imgur\.com|gifer\.com|"
+    r"snapchat\.com|threads\.net|threads\.com|bsky\.app|"
+    r"linkedin\.com|streamable\.com|rumble\.com|kick\.com|"
+    r"loom\.com|tumblr\.com)"
     r"/[^\s<>\"'()\[\]{}]+",
     re.IGNORECASE,
 )
+_TRAILING_PUNCT = ".,!?;:…'\"’”"
+_WIN_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *{f"COM{i}" for i in range(1, 10)},
+    *{f"LPT{i}" for i in range(1, 10)},
+}
 
 # Tracking query params safe to strip across all platforms
 _GLOBAL_TRACKING_PARAMS = {
@@ -52,12 +67,12 @@ def _extract_raw_url(raw_input: str) -> str:
 
     match = _URL_REGEX.search(text)
     if match:
-        candidate = match.group(0).rstrip(".,!?;:")
+        candidate = match.group(0).rstrip(_TRAILING_PUNCT)
         return candidate
 
     bare = _BARE_DOMAIN_REGEX.search(text)
     if bare:
-        candidate = bare.group(0).rstrip(".,!?;:")
+        candidate = bare.group(0).rstrip(_TRAILING_PUNCT)
         return f"https://{candidate}"
 
     raise CosmixError(
@@ -160,6 +175,50 @@ def _detect_platform(host: str, path: str) -> tuple[str, str]:
     if clean_host in ("bilibili.com", "b23.tv"):
         return "Bilibili", "Video"
 
+    if clean_host == "giphy.com" or clean_host.endswith(".giphy.com"):
+        return "Giphy", "GIF"
+
+    if clean_host == "tenor.com" or clean_host.endswith(".tenor.com"):
+        return "Tenor", "GIF"
+
+    if clean_host in ("gifer.com",) or clean_host.endswith(".gifer.com"):
+        return "Gifer", "GIF"
+
+    if clean_host == "snapchat.com" or clean_host.endswith(".snapchat.com"):
+        if "/spotlight/" in p:
+            return "Snapchat", "Spotlight"
+        return "Snapchat", "Story"
+
+    if clean_host in ("threads.net", "threads.com"):
+        return "Threads", "Post"
+
+    if clean_host == "bsky.app":
+        return "Bluesky", "Post"
+
+    if clean_host in ("linkedin.com", "lnkd.in") or clean_host.endswith(".linkedin.com"):
+        return "LinkedIn", "Video"
+
+    if clean_host == "streamable.com":
+        return "Streamable", "Video"
+
+    if clean_host == "rumble.com":
+        return "Rumble", "Video"
+
+    if clean_host == "kick.com":
+        return "Kick", "Clip" if "/clips/" in p else "Video"
+
+    if clean_host == "imgur.com":
+        return "Imgur", "GIF" if p.endswith((".gif", ".gifv")) else "Media"
+
+    if clean_host == "loom.com":
+        return "Loom", "Video"
+
+    if clean_host == "tumblr.com" or clean_host.endswith(".tumblr.com"):
+        return "Tumblr", "Post"
+
+    if p.endswith((".gif", ".gifv")):
+        return "Web", "GIF"
+
     return "Web", "Media"
 
 
@@ -227,8 +286,8 @@ def parse_timestamp(value: Optional[str | int | float]) -> Optional[float]:
     if value is None or value == "":
         return None
     if isinstance(value, (int, float)):
-        if value < 0:
-            raise CosmixError("Timestamps cannot be negative.", ErrorCode.TRIM_INVALID)
+        if isinstance(value, bool) or not math.isfinite(value) or value < 0:
+            raise CosmixError("Timestamps must be finite non-negative numbers.", ErrorCode.TRIM_INVALID)
         return float(value)
 
     text = str(value).strip()
@@ -244,8 +303,8 @@ def parse_timestamp(value: Optional[str | int | float]) -> Optional[float]:
             ErrorCode.TRIM_INVALID,
         ) from exc
 
-    if any(n < 0 for n in nums):
-        raise CosmixError("Timestamps cannot be negative.", ErrorCode.TRIM_INVALID)
+    if any(not math.isfinite(n) or n < 0 for n in nums):
+        raise CosmixError("Timestamps must be finite non-negative numbers.", ErrorCode.TRIM_INVALID)
 
     if len(nums) == 1:
         return nums[0]
@@ -274,4 +333,45 @@ def sanitize_filename(name: str, max_len: int = 80) -> str:
     """Create a cross-platform Windows/Linux-safe filename stem."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name or "")
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ._")
-    return (cleaned or "cosmix_media")[:max_len]
+    if not cleaned:
+        cleaned = "cosmix_media"
+    if cleaned.split(".")[0].upper() in _WIN_RESERVED_NAMES:
+        cleaned = f"_{cleaned}"
+    return cleaned[:max_len]
+
+
+def clean_media_title(
+    raw_title: Optional[str],
+    uploader: Optional[str] = None,
+    fallback: str = "Cosmix Media",
+) -> str:
+    """
+    Strip embedded URLs (e.g. t.co/shortlinks), stray separators, and redundant
+    uploader prefixes so both UI titles and downloaded filenames stay clean.
+    """
+    text = (raw_title or "").strip()
+    if not text:
+        return fallback
+
+    # Remove http(s) URLs and bare t.co / shortlink URLs
+    text = re.sub(r"https?://\S+", " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:t\.co|bit\.ly|tinyurl\.com|youtu\.be)/\S+", " ", text, flags=re.IGNORECASE)
+    # Remove any yt-dlp sanitized URL fragments (e.g. https___t.co_XXXX)
+    text = re.sub(r"\bhttps?___\S+", " ", text, flags=re.IGNORECASE)
+
+    # Collapse whitespace & strip dangling punctuation/separators
+    text = re.sub(r"\s+", " ", text).strip(" \t\r\n-|—–:,.;!?")
+
+    # Strip leading "Uploader - " or "Uploader: " prefix when real title remains
+    if uploader:
+        up = uploader.strip()
+        if up and text.lower().startswith(up.lower()):
+            rest = text[len(up):].lstrip(" \t-|—–:")
+            if rest:
+                text = rest
+            else:
+                # Title was literally just the uploader name (e.g. "k - https://t.co/...")
+                text = ""
+
+    text = re.sub(r"\s+", " ", text).strip(" \t\r\n-|—–:,.")
+    return text or fallback
